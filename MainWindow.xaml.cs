@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -30,7 +31,7 @@ public partial class MainWindow : Window
         {
             var dataPath = Path.Combine(AppContext.BaseDirectory, "Assets", "tessdata");
             if (File.Exists(Path.Combine(dataPath, "eng.traineddata")))
-                _ocr = new TesseractEngine(dataPath, "eng", EngineMode.Default);
+                _ocr = new TesseractEngine(dataPath, "eng");
         }
         catch (Exception ex) { StatusText.Text = "OCR SETUP NEEDED"; Debug.WriteLine(ex); }
     }
