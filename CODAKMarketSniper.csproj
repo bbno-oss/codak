@@ -17,5 +17,8 @@
     <Content Include="Assets\tessdata\eng.traineddata" Condition="Exists('Assets\tessdata\eng.traineddata')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <EmbeddedResource Include="Assets\tessdata\eng.traineddata" Condition="Exists('Assets\tessdata\eng.traineddata')">
+      <LogicalName>CODAKMarketSniper.eng.traineddata</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new();
     private IntPtr _targetWindow = IntPtr.Zero;
     private TesseractEngine? _ocr;
+    private string? _ocrSetupError;
     private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
 
     public MainWindow()
@@ -29,11 +31,14 @@ public partial class MainWindow : Window
         RefreshTargetWindow();
         try
         {
-            var dataPath = Path.Combine(AppContext.BaseDirectory, "Assets", "tessdata");
-            if (File.Exists(Path.Combine(dataPath, "eng.traineddata")))
-                _ocr = new TesseractEngine(dataPath, "eng");
+            _ocr = new TesseractEngine(PrepareTessdataDirectory(), "eng");
         }
-        catch (Exception ex) { StatusText.Text = "OCR SETUP NEEDED"; Debug.WriteLine(ex); }
+        catch (Exception ex)
+        {
+            _ocrSetupError = ex.Message;
+            StatusText.Text = "OCR SETUP NEEDED";
+            Debug.WriteLine(ex);
+        }
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshTargetWindow();
@@ -62,7 +67,9 @@ public partial class MainWindow : Window
     {
         if (_ocr == null)
         {
-            MessageBox.Show("OCR engine not initialized. Add eng.traineddata to Assets\\tessdata and restart.", "OCR setup");
+            MessageBox.Show(
+                $"OCR engine could not be initialized.{Environment.NewLine}{Environment.NewLine}{_ocrSetupError}",
+                "OCR setup");
             return;
         }
         if (_targetWindow == IntPtr.Zero) RefreshTargetWindow();
@@ -143,6 +150,28 @@ public partial class MainWindow : Window
         using var pix = PixConverter.ToPix(bitmap);
         using var page = _ocr.Process(pix);
         return page.GetText() ?? string.Empty;
+    }
+
+    private static string PrepareTessdataDirectory()
+    {
+        var executableDataPath = Path.Combine(AppContext.BaseDirectory, "Assets", "tessdata");
+        if (File.Exists(Path.Combine(executableDataPath, "eng.traineddata")))
+            return executableDataPath;
+
+        const string resourceName = "CODAKMarketSniper.eng.traineddata";
+        using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+        if (resource == null)
+            throw new FileNotFoundException(
+                $"OCR model not found beside the application or embedded in it. Expected: {Path.Combine(executableDataPath, "eng.traineddata")}");
+
+        var localDataPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CODAKMarketSniper",
+            "tessdata");
+        Directory.CreateDirectory(localDataPath);
+        using var modelFile = File.Create(Path.Combine(localDataPath, "eng.traineddata"));
+        resource.CopyTo(modelFile);
+        return localDataPath;
     }
 
     protected override void OnClosed(EventArgs e)
